@@ -99,7 +99,8 @@ jobs:
 
     # Blocking: the informational flake8 step above hides real bugs among the style
     # noise. These pyflakes codes are correctness errors, never style: F821 undefined
-    # name, F822 undefined name in __all__, F823 local referenced before assignment.
+    # name, F822 undefined name in __all__, F823 local referenced before assignment,
+    # F811 redefinition of unused/shadowed name.
     - name: Check for undefined and shadowed names (flake8 F821/F822/F823/F811)
       if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
       run: |

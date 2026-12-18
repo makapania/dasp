@@ -8,9 +8,12 @@ because LightGBM/XGBoost/RandomForest resolve an explicit ``n_jobs=-1`` themselv
 The rule this module owns:
 
 * Inside a parallel CV pool the cores are split, never multiplied: the pool has
-  ``min(n_splits, physical cores)`` workers and each model fit gets
+  ``min(n_splits, physical cores)`` workers (further capped on Windows for ``loky``
+  pools by ``max(1, floor(0.75 * ullAvailPageFile / 1 GiB))`` via
+  :func:`_available_commit_bytes`) and each model fit gets
   ``physical cores // workers`` threads (``n_jobs``; CatBoost ``thread_count``).
-  With as many folds as cores (LOO, many folds) that is ``n_jobs=1``.
+  With as many folds as cores (LOO, many folds) that is ``n_jobs=1``; when the
+  Windows commit cap binds, ``model_threads`` rises accordingly.
 * Tiny jobs (few folds x small data) run serially with single-threaded fits: pool
   dispatch and thread wake-up cost more than the fits.
 * Model families listed in :data:`MODELS_PREFER_SERIAL_CV` run their folds serially
@@ -55,7 +58,7 @@ TINY_JOB_CELLS = 10_000
 # with the pool (SVM).
 MODELS_PREFER_SERIAL_CV = frozenset({"SVM", "PLS", "PLS-DA", "Ridge", "Lasso", "ElasticNet"})
 
-_GIB = 1024 ** 3
+_GIB = 1024**3
 
 
 class _MEMORYSTATUSEX(ctypes.Structure):
@@ -80,9 +83,10 @@ def _available_commit_bytes() -> int | None:
     try:
         if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
             return None
-    except Exception:
+    except (AttributeError, OSError):  # fmt: skip
         return None
     return int(stat.ullAvailPageFile)
+
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 
@@ -188,10 +192,15 @@ def plan_cv(
             it as "no bound").
 
     Note:
-        A single split above :data:`TINY_JOB_CELLS` gets ``model_threads=None``: the
-        one fit keeps the estimator's own ``n_jobs`` (often all cores). For
-        LightGBM/XGBoost the thread count can change histogram-reduction order, so
-        that fit may differ in the last bits from a single-threaded one.
+        On Windows, ``loky`` pools are additionally capped by
+        ``max(1, floor(0.75 * ullAvailPageFile / 1 GiB))`` via
+        :func:`_available_commit_bytes`. When that cap binds, ``model_threads``
+        (``physical_cores() // workers``) rises accordingly, which can shift
+        tree-model histogram reductions in the last bits (~1-2 ULPs).
+        Similarly, a single split above :data:`TINY_JOB_CELLS` gets
+        ``model_threads=None``: the one fit keeps the estimator's own ``n_jobs``
+        (often all cores), which may differ in the last bits from a
+        single-threaded one.
     """
     if requested_n_jobs == 0:
         raise ValueError("requested_n_jobs == 0 has no meaning (joblib convention); use 1 or -1")

@@ -22,7 +22,7 @@ Full 7-pass codebase audit + independent skeptical cross-reviews by Fable (`clau
    - Fix one-class/SIMCA bugs cleanly and directly.
 
 4. **Dead code removal approved (in `DASP-14`):**
-   - After confirming zero callers/tests, delete `bayesian_config.py`, `interactive.py`, `interactive_gui.py`, `scripts/verify_shared_model_fix.py`, shadowed `class EPO` (`interference.py:598-634`), commented Instrument Lab (`gui:47938-48692`), and `_bind_figure_resize`.
+   - After confirming zero callers/tests, delete `bayesian_config.py`, `interactive.py`, `interactive_gui.py`, `scripts/verify_shared_model_fix.py`, shadowed `class EPO` (`interference.py:598-634`, shadowed `class EPO` already deleted in `DASP-01`), commented Instrument Lab (`gui:47938-48692`), and `_bind_figure_resize`.
 
 5. **Hard technical invariants from cross-review:**
    - Preserve the physical SG edge trim at `search.py:3091-3098` (saved models depend on it at predict time, `model_io.py:1075-1083`); only remove the redundant `_apply_edge_mask` calls at `3929`, `5579`, `6939`.

@@ -4,13 +4,13 @@
 
 ## ▶ NEXT SESSION — START HERE (hand-off updated 2026-12-17)
 
-### 0. NOW (2026-12-17): `DASP-01` MERGED/READY; NEXT = `DASP-02` (Wave A encoding, packaging & safety batch)
+### 0. NOW (2026-12-17): `DASP-01` COMPLETE (PR #102); NEXT = `DASP-02` (Wave A encoding, packaging & safety batch)
 > **2026-12-17 Audit & Master Ticket List:** See [2026-12-17 Codebase Audit & Tickets (DASP-01–DASP-15)](reviews/2026-12-17-codebase-audit-and-tickets.md).
 
 **Next session, in order:** `DASP-02`–`DASP-15` are queued in order per [2026-12-17 Codebase Audit & Tickets (DASP-01–DASP-15)](reviews/2026-12-17-codebase-audit-and-tickets.md) (next up: `DASP-02`, Wave A encoding/packaging/safety batch; Wave 3 F4/CS1/F3/F5/MW1/SP1-2 follow/align per audit). **F1 grouped CV remains deprioritised** (user, 2026-10-26: GUI has no replicate-specimen marker, and agents can already own grouped CV from Python per AGENT_COMPOSITION §4).
 
 **`DASP-01` completed (Windows `loky` commit cap, CI reliability & test isolation):**
-- `parallel_policy.plan_cv` caps Windows `loky` workers at `max(1, floor(0.75 * ullAvailPageFile / 1 GiB))` via `ctypes` `GlobalMemoryStatusEx` (`_available_commit_bytes`); `tests/gui/test_tab7_booster_round_selection.py` now passes (`6 passed in 31.88s`) with zero orphaned `loky` workers, and the non-GUI default suite passed (`4614 passed, 26 skipped`).
+- `parallel_policy.plan_cv` caps Windows `loky` workers at `max(1, floor(0.75 * ullAvailPageFile / 1 GiB))` via `ctypes` `GlobalMemoryStatusEx` (`_available_commit_bytes`); `tests/gui/test_tab7_booster_round_selection.py` now passes (`6 passed in 31.88s`) with zero orphaned `loky` workers, and the non-GUI default suite passed (`4614 passed, 26 skipped`; when the cap binds, `model_threads` rises as `cores // workers`, which can cause a ~1–2 ULP shift on tree models while keeping real-data CV metrics unchanged).
 - `.github/workflows/ci.yml`: removed broken `[asd]` `test-optional-deps` job, switched test/long-test jobs to `requirements-lock.txt` + pip cache + `pip install -e . --no-deps` (no global `--timeout`), and added blocking `flake8 --select=F811` on `src/ tests/ --exclude=tests/gui` after deleting shadowed `EPO`/`TestEPO` stubs + 5 other `F811` hits.
 - Test isolation: migrated `tests/test_run_logging.py` and `tests/test_baseline_advanced.py` onto `reimport_modules`; replaced false-green skips in `tests/gui/test_workflows.py` with assertions (`22 passed`).
 
@@ -116,13 +116,15 @@ selection, SP1/SP2 PLS kernel and SPA. Structural enablers ST1a/ST2/ST4 whenever
 ### 4. Queued work
 1. **T-51 next:** PR E, then F (one-class clamp; F needs its own approval). PR D is merged.
 2. **Smaller follow-ups:**
-   - **FIXED (`DASP-01`, 2026-12-17): XGBoost crashes in big `loky` pools.** Previously
+   - **FIXED for `plan_cv` (CV pools) (`DASP-01`, 2026-12-17): XGBoost crashes in big `loky` pools.** Previously
      `tests/gui/test_tab7_booster_round_selection.py` hung with XGBoost `DMatrix.__init__` access violations inside
      24-worker `loky` pools when free Windows commit memory was tight, leaving orphaned workers. Fixed in
      `src/spectral_predict/parallel_policy.py::plan_cv` by capping Windows `loky` workers at
      `max(1, floor(0.75 * ullAvailPageFile / 1 GiB))` via `ctypes` `GlobalMemoryStatusEx` (`_available_commit_bytes`),
      with unit tests in `tests/test_parallel_policy.py`. Verified `tests/gui/test_tab7_booster_round_selection.py`
-     passes (`6 passed in 31.88s`, zero orphans); no `--ignore` workaround needed.
+     passes (`6 passed in 31.88s`, zero orphans); no `--ignore` workaround needed. Note: caller-sized process pools
+     (`task_pool_plan` / `ga_preprocessing.py`, `ga_pls.py`, `ga_lightgbm.py`) do not yet apply the commit-memory cap.
+   - Optional: Codex review (GPT Sol 6.1/6.2) of the 2026-10-26 commits (`4398076..b59b77c`) — not yet done.
    - **Already failing on `main` (older; it passed in the 2026-10-26 suite runs, so recheck and drop if it holds):**
      `tests/gui/test_multiclass_gui.py::test_run_analysis_accepts_multiclass_engine_selection`
      (the worker never starts). Its `_FakeThread` accepts no `kwargs`; it probably predates #79's

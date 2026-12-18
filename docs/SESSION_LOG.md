@@ -1379,6 +1379,8 @@ is `planning/08_transfer.md` there.
   without `--no-deps` (verified via PR CI).
 - **Verification & reviews:** Gate 1 (`4614 passed, 26 skipped` non-GUI; `6 passed` `test_tab7_booster_round_selection.py`;
   `22 passed` `test_workflows.py`; blocking `flake8` exit 0; zero orphaned workers), Gate 2 reviewer + challenger
-  (`PASS`), external read-only reviews by `gpt-6.3-astra` and `gpt-6.2-sol` (`claude` Fable/Opus CLI review prompts
-  timed out in non-interactive dispatch; Astra/Sol findings on `PROJECT_STATUS.md`/`SESSION_LOG.md` handoff, `F811`
-  comment, and `>= 0` + `dwLength` Windows smoke test resolved).
+  (`PASS`), PR #102 GitHub Actions CI green (`Build package` 22s, `Test Python 3.14 on ubuntu-latest` 35m1s proving
+  `requirements-lock.txt` installs cleanly on Linux, `Test Python 3.14 on windows-latest` 40m31s), external read-only
+  reviews by `gpt-6.3-astra`, `gpt-6.2-sol`, Fable (`REVISE` docs-only), and Opus (`MERGE`); Astra/Sol findings
+  (`PROJECT_STATUS.md`/`SESSION_LOG.md` handoff, `F811` comment, `>= 0` + `dwLength` Windows smoke test) and Fable/Opus
+  final doc-polish items resolved.
