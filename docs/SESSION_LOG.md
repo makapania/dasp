@@ -1361,3 +1361,24 @@ is `planning/08_transfer.md` there.
   choice when the model is trained on single scans (future predictions from one scan) or when the structure is
   bigger than replicates (sites, batches, sessions: leave-one-group-out), which averaging cannot fix. The user
   deprioritised F1 (agents can already run grouped CV from Python).
+
+## 2026-12-17 - Step 0 Audit Specification & DASP-01 (Windows loky commit cap, CI reliability, test isolation)
+- **Audit roadmap saved:** Saved the full 7-pass codebase audit (with Fable + Astra 6.3 cross-reviews and
+  `.venv314` verification on `main` @ `929dea8`), mandatory domain/engineering rules, and prioritized
+  `DASP-01`–`DASP-15` ticket list to `docs/reviews/2026-12-17-codebase-audit-and-tickets.md`.
+- **`parallel_policy.plan_cv` Windows `loky` commit cap:** `_MEMORYSTATUSEX` requires `dwLength = ctypes.sizeof(...)`,
+  checking the `BOOL` return, and NOT coercing `ullAvailPageFile == 0` to `None` (`0` returns `0` -> sequential).
+  When `workers` is capped (e.g. `24 -> 12`), `model_threads = max(1, physical_cores() // workers)` rises (`1 -> 2`),
+  which can shift multi-threaded tree reductions by ~1–2 ULPs (`~2e-16`), while real-data CV metrics (`BoneCollagen`
+  XGBoost/LightGBM/RF) and `Params`/`n_estimators_selected` match.
+- **CI `F811` gate scoping:** `tests/gui/*.py` has ~75+ pytest-fixture-parameter `F811` false positives and
+  `spectral_predict_gui_optimized.py` has 9 pre-existing local CT imports (`DASP-15`), so `F811` runs on
+  `src/ tests/ --exclude=tests/gui` after deleting shadowed `EPO`/`TestEPO` stubs and 5 redundant imports.
+- **`requirements-lock.txt` on `ubuntu-latest`:** Windows-generated lockfile has universal wheels for
+  `pywin32-ctypes`/`pefile`/`keyring`, while `SecretStorage`, `jeepney`, and `nvidia-nccl-cu13` resolve via pip
+  without `--no-deps` (verified via PR CI).
+- **Verification & reviews:** Gate 1 (`4614 passed, 26 skipped` non-GUI; `6 passed` `test_tab7_booster_round_selection.py`;
+  `22 passed` `test_workflows.py`; blocking `flake8` exit 0; zero orphaned workers), Gate 2 reviewer + challenger
+  (`PASS`), external read-only reviews by `gpt-6.3-astra` and `gpt-6.2-sol` (`claude` Fable/Opus CLI review prompts
+  timed out in non-interactive dispatch; Astra/Sol findings on `PROJECT_STATUS.md`/`SESSION_LOG.md` handoff, `F811`
+  comment, and `>= 0` + `dwLength` Windows smoke test resolved).

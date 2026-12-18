@@ -172,9 +172,32 @@ def test_windows_probe_failure_falls_back_to_uncapped(cores, monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows GlobalMemoryStatusEx")
+def test_windows_commit_probe_sets_dwlength_and_reads_pagefile(monkeypatch):
+    import ctypes
+
+    assert ctypes.sizeof(parallel_policy._MEMORYSTATUSEX) == 64
+
+    for expected in (0, 123456789):
+        seen_dwlength = []
+
+        def fake_global_memory_status_ex(ptr, value=expected, seen=seen_dwlength):
+            stat = ctypes.cast(ptr, ctypes.POINTER(parallel_policy._MEMORYSTATUSEX)).contents
+            seen.append(stat.dwLength)
+            stat.ullAvailPageFile = value
+            return 1
+
+        monkeypatch.setattr(
+            ctypes.windll.kernel32, "GlobalMemoryStatusEx", fake_global_memory_status_ex
+        )
+        result = parallel_policy._available_commit_bytes()
+        assert seen_dwlength == [64]
+        assert result == expected and type(result) is int
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows GlobalMemoryStatusEx")
 def test_windows_available_commit_bytes_smoke():
     val = parallel_policy._available_commit_bytes()
-    assert isinstance(val, int) and val > 0
+    assert isinstance(val, int) and val >= 0
 
 
 def test_search_frozen_helper_delegates_to_policy(monkeypatch):

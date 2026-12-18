@@ -104,6 +104,8 @@ jobs:
       if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
       run: |
         flake8 src/ tests/ spectral_predict_gui_optimized.py --select=F821,F822,F823
+        # Exclude tests/gui (pytest fixture parameters intentionally match imported fixture names)
+        # and spectral_predict_gui_optimized.py (9 pre-existing local CT imports; tracked in DASP-15).
         flake8 src/ tests/ --exclude=tests/gui --select=F811
 
   long-tests:
