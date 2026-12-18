@@ -1,7 +1,6 @@
 """T-11 A regression tests for per-run disk-mirrored logging."""
 from __future__ import annotations
 
-import importlib
 import logging
 import sys
 from pathlib import Path
@@ -305,7 +304,7 @@ def test_setup_app_logger_idempotent(fresh_logging):
     )
 
 
-def test_setup_app_logger_dedups_after_module_reload(fresh_logging):
+def test_setup_app_logger_dedups_after_module_reload(fresh_logging, reimport_modules):
     """T-45 fix-of-fixes (Codex MEDIUM): a stale handler from a previous
     module incarnation must not cause a second handler to attach. The
     fresh_logging fixture pops run_logging from sys.modules between tests;
@@ -329,8 +328,7 @@ def test_setup_app_logger_dedups_after_module_reload(fresh_logging):
     # Simulate a module reload: pop run_logging, re-import, call setup
     # again. The handler from the first call is still on the logger
     # (cleanup hasn't run yet — that's the failure scenario).
-    sys.modules.pop("spectral_predict.run_logging", None)
-    rl_reloaded = importlib.import_module("spectral_predict.run_logging")
+    (rl_reloaded,) = reimport_modules("spectral_predict.run_logging")
     path2 = rl_reloaded.setup_app_logger()
     assert path2 == path
 
@@ -463,7 +461,7 @@ def test_t29b_setup_run_logger_does_not_double_attach(fresh_logging):
     )
 
 
-def test_t29b_setup_run_logger_dedups_after_module_reload(fresh_logging):
+def test_t29b_setup_run_logger_dedups_after_module_reload(fresh_logging, reimport_modules):
     """T-29b fix-of-fixes (DeepSeek MEDIUM): the prior
     test_t29b_setup_run_logger_does_not_double_attach test short-circuits on
     the ``_active_log_path is not None`` early-return before reaching the
@@ -490,8 +488,7 @@ def test_t29b_setup_run_logger_dedups_after_module_reload(fresh_logging):
     ]
     assert len(handlers_before) == 1
 
-    sys.modules.pop("spectral_predict.run_logging", None)
-    rl_reloaded = importlib.import_module("spectral_predict.run_logging")
+    (rl_reloaded,) = reimport_modules("spectral_predict.run_logging")
     rl_reloaded.setup_run_logger(capture_stdout=False)
 
     handlers_after = [

@@ -14,7 +14,6 @@ Covers:
 
 from __future__ import annotations
 
-import importlib
 import sys
 import unittest.mock as mock
 import warnings
@@ -88,23 +87,11 @@ class TestImportGuard:
             with pytest.raises(ImportError, match="pybaselines"):
                 transformer.transform(X)
 
-    def test_has_pybaselines_false_when_module_absent(self):
+    def test_has_pybaselines_false_when_module_absent(self, monkeypatch, reimport_modules):
         """Re-importing with pybaselines blocked sets HAS_PYBASELINES=False."""
-        original_modules = sys.modules.copy()
-        try:
-            # Remove cached copies so the import block re-runs
-            for key in list(sys.modules):
-                if "pybaselines" in key or "baseline_advanced" in key:
-                    del sys.modules[key]
-
-            with mock.patch.dict(sys.modules, {"pybaselines": None}):
-                import spectral_predict.baseline_advanced as ba_fresh
-
-                assert ba_fresh.HAS_PYBASELINES is False
-        finally:
-            # Restore original sys.modules state
-            sys.modules.clear()
-            sys.modules.update(original_modules)
+        monkeypatch.setitem(sys.modules, "pybaselines", None)
+        (ba_fresh,) = reimport_modules("spectral_predict.baseline_advanced")
+        assert ba_fresh.HAS_PYBASELINES is False
 
 
 # ---------------------------------------------------------------------------

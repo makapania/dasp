@@ -179,11 +179,11 @@ class TestClassificationAnalysis:
         """Verify accuracy values are within expected range."""
         harness = loaded_classification_data
 
-        harness.run_analysis_direct(models=['PLS-DA'], preprocessing=['SNV'], cv_folds=3)
+        success = harness.run_analysis_direct(models=['PLS-DA'], preprocessing=['SNV'], cv_folds=3)
+        assert success, "Classification analysis did not complete"
 
         df = harness.get_results_df()
-        if df is None or len(df) == 0:
-            pytest.skip("No results - classification may not be configured")
+        assert df is not None and len(df) > 0, "Expected non-empty classification results"
 
         # Find accuracy column
         acc_col = None
@@ -192,11 +192,11 @@ class TestClassificationAnalysis:
                 acc_col = col
                 break
 
-        if acc_col is None:
-            pytest.skip("No accuracy column found")
+        assert acc_col is not None, f"No accuracy column found in {list(df.columns)}"
 
         # Accuracy should be between 0 and 1
         acc_values = df[acc_col].dropna()
+        assert len(acc_values) > 0, f"Accuracy column {acc_col!r} has no non-NaN values"
         assert (acc_values >= 0).all(), f"Accuracy below 0: {acc_values.min()}"
         assert (acc_values <= 1).all(), f"Accuracy above 1: {acc_values.max()}"
 

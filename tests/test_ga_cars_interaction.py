@@ -131,7 +131,6 @@ class TestSearchLoopSimulation:
         """Simulate the search.py loop structure."""
         from spectral_predict.ga_pls import ga_pls_selection
         from spectral_predict.variable_selection import cars_selection
-        from sklearn.cross_decomposition import PLSRegression
         from sklearn.pipeline import Pipeline
 
         # Generate data

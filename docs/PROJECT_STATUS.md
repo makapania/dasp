@@ -5,6 +5,8 @@
 ## ▶ NEXT SESSION — START HERE (hand-off updated 2026-10-26)
 
 ### 0. NOW (2026-10-26): F2 part 2b MERGED (PR #100); NEXT = fix the XGBoost worker-pool crash (§4 item 2, diagnosed)
+> **2026-12-17 Audit & Master Ticket List:** See [2026-12-17 Codebase Audit & Tickets (DASP-01–DASP-15)](reviews/2026-12-17-codebase-audit-and-tickets.md).
+
 **Next session, in order:** (1) the CV pool memory cap that fixes the hanging booster test (diagnosis and fix design
 in §4 item 2; no code written yet). (2) Optional: a Codex review with **GPT Sol 6.1** of everything merged on
 2026-10-26 (`4398076..b59b77c`); the user asked whether that was done. It was not: Codex ran only on F2 part 2b, on

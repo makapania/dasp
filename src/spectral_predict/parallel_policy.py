@@ -34,7 +34,9 @@ fit fingerprints or study hashes.
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import functools
+import math
 import sys
 import threading
 from collections.abc import Callable, Iterator
@@ -52,6 +54,35 @@ TINY_JOB_CELLS = 10_000
 # (PLS, PLS-DA, Ridge, Lasso, ElasticNet), or the model's own threading conflicts
 # with the pool (SVM).
 MODELS_PREFER_SERIAL_CV = frozenset({"SVM", "PLS", "PLS-DA", "Ridge", "Lasso", "ElasticNet"})
+
+_GIB = 1024 ** 3
+
+
+class _MEMORYSTATUSEX(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", ctypes.c_uint32),
+        ("dwMemoryLoad", ctypes.c_uint32),
+        ("ullTotalPhys", ctypes.c_uint64),
+        ("ullAvailPhys", ctypes.c_uint64),
+        ("ullTotalPageFile", ctypes.c_uint64),
+        ("ullAvailPageFile", ctypes.c_uint64),
+        ("ullTotalVirtual", ctypes.c_uint64),
+        ("ullAvailVirtual", ctypes.c_uint64),
+        ("ullAvailExtendedVirtual", ctypes.c_uint64),
+    ]
+
+
+def _available_commit_bytes() -> int | None:
+    """Available Windows commit charge (``ullAvailPageFile``) in bytes, or ``None``."""
+    if sys.platform != "win32":
+        return None
+    stat = _MEMORYSTATUSEX(dwLength=ctypes.sizeof(_MEMORYSTATUSEX))
+    try:
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+            return None
+    except Exception:
+        return None
+    return int(stat.ullAvailPageFile)
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 
@@ -182,6 +213,10 @@ def plan_cv(
     workers = min(n_splits, physical_cores())
     if requested_n_jobs is not None and requested_n_jobs != -1:
         workers = min(workers, _resolve_n_jobs(requested_n_jobs))
+    if backend == "loky":
+        avail_commit = _available_commit_bytes()
+        if avail_commit is not None:
+            workers = min(workers, max(1, math.floor(0.75 * avail_commit / _GIB)))
     if workers <= 1:
         return CVPlan(n_jobs=1, backend="sequential", model_threads=None)
 
