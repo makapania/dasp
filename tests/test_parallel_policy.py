@@ -34,6 +34,7 @@ def cores(monkeypatch):
 @pytest.fixture
 def not_frozen(monkeypatch):
     monkeypatch.delattr(sys, "frozen", raising=False)
+    monkeypatch.setattr(parallel_policy, "_available_commit_bytes", lambda: 64 * 1024**3)
 
 
 # --------------------------------------------------------------------------- plan_cv
@@ -114,6 +115,89 @@ def test_frozen_bundle_uses_threading_backend(cores, monkeypatch):
     plan = plan_cv(5, 49, 2151)
     assert plan.backend == "threading"
     assert plan.n_jobs == 5 and plan.model_threads == 4
+
+
+def test_loky_plan_is_capped_by_available_commit(cores, not_frozen, monkeypatch):
+    cores(24)
+    monkeypatch.setattr(parallel_policy, "_available_commit_bytes", lambda: 16 * 1024**3)
+    assert plan_cv(24, 100, 1000) == CVPlan(n_jobs=12, backend="loky", model_threads=2)
+
+
+def test_very_low_commit_caps_loky_to_sequential(cores, not_frozen, monkeypatch):
+    cores(24)
+    monkeypatch.setattr(parallel_policy, "_available_commit_bytes", lambda: 1 * 1024**3)
+    assert plan_cv(24, 100, 1000) == CVPlan(n_jobs=1, backend="sequential", model_threads=None)
+
+
+def test_zero_commit_caps_loky_to_sequential(cores, not_frozen, monkeypatch):
+    cores(24)
+    monkeypatch.setattr(parallel_policy, "_available_commit_bytes", lambda: 0)
+    assert plan_cv(24, 100, 1000) == CVPlan(n_jobs=1, backend="sequential", model_threads=None)
+
+
+def test_high_commit_does_not_cap_loky(cores, not_frozen, monkeypatch):
+    cores(24)
+    monkeypatch.setattr(parallel_policy, "_available_commit_bytes", lambda: 64 * 1024**3)
+    assert plan_cv(5, 49, 2151) == CVPlan(n_jobs=5, backend="loky", model_threads=4)
+
+
+def test_frozen_threading_is_never_capped_by_commit(cores, monkeypatch):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(parallel_policy, "_available_commit_bytes", lambda: 1 * 1024**3)
+    assert plan_cv(5, 49, 2151) == CVPlan(n_jobs=5, backend="threading", model_threads=4)
+
+
+def test_non_windows_commit_probe_is_noop(cores, monkeypatch):
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert parallel_policy._available_commit_bytes() is None
+    assert plan_cv(5, 49, 2151) == CVPlan(n_jobs=5, backend="loky", model_threads=4)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows GlobalMemoryStatusEx")
+def test_windows_probe_failure_falls_back_to_uncapped(cores, monkeypatch):
+    import ctypes
+
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    monkeypatch.setattr(ctypes.windll.kernel32, "GlobalMemoryStatusEx", lambda _ptr: 0)
+    assert parallel_policy._available_commit_bytes() is None
+    assert plan_cv(5, 49, 2151) == CVPlan(n_jobs=5, backend="loky", model_threads=4)
+
+    def raise_oserror(_ptr):
+        raise OSError("probe failed")
+
+    monkeypatch.setattr(ctypes.windll.kernel32, "GlobalMemoryStatusEx", raise_oserror)
+    assert parallel_policy._available_commit_bytes() is None
+    assert plan_cv(5, 49, 2151) == CVPlan(n_jobs=5, backend="loky", model_threads=4)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows GlobalMemoryStatusEx")
+def test_windows_commit_probe_sets_dwlength_and_reads_pagefile(monkeypatch):
+    import ctypes
+
+    assert ctypes.sizeof(parallel_policy._MEMORYSTATUSEX) == 64
+
+    for expected in (0, 123456789):
+        seen_dwlength = []
+
+        def fake_global_memory_status_ex(ptr, value=expected, seen=seen_dwlength):
+            stat = ctypes.cast(ptr, ctypes.POINTER(parallel_policy._MEMORYSTATUSEX)).contents
+            seen.append(stat.dwLength)
+            stat.ullAvailPageFile = value
+            return 1
+
+        monkeypatch.setattr(
+            ctypes.windll.kernel32, "GlobalMemoryStatusEx", fake_global_memory_status_ex
+        )
+        result = parallel_policy._available_commit_bytes()
+        assert seen_dwlength == [64]
+        assert result == expected and type(result) is int
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows GlobalMemoryStatusEx")
+def test_windows_available_commit_bytes_smoke():
+    val = parallel_policy._available_commit_bytes()
+    assert isinstance(val, int) and val >= 0
 
 
 def test_search_frozen_helper_delegates_to_policy(monkeypatch):

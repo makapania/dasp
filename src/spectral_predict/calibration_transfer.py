@@ -2106,7 +2106,6 @@ if __name__ == "__main__":
     print("=" * 60)
 
     # Quick test of new methods
-    import numpy as np
     np.random.seed(42)
 
     print("\nTesting slope/bias per wavelength (key tsr):")

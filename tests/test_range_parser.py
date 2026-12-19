@@ -23,7 +23,6 @@ class TestRangeParser(unittest.TestCase):
         # We'll use a mock instance just to access the method
         cls.gui = type('MockGUI', (), {})()
         # Bind the method to our mock instance
-        from spectral_predict_gui_optimized import SpectralPredictApp
         cls.gui._parse_range_specification = SpectralPredictApp._parse_range_specification.__get__(cls.gui)
 
     # ===== Test Single Values =====
@@ -307,7 +306,6 @@ class TestRangeParserIntegration(unittest.TestCase):
     def setUpClass(cls):
         """Create a GUI instance for testing."""
         cls.gui = type('MockGUI', (), {})()
-        from spectral_predict_gui_optimized import SpectralPredictApp
         cls.gui._parse_range_specification = SpectralPredictApp._parse_range_specification.__get__(cls.gui)
 
     def test_typical_n_estimators(self):

@@ -782,7 +782,6 @@ def _decode_embedded_data(encoded_str):
 
         # For deriv_snv, also add SNV
         if 'deriv_snv' in self.preprocessing.lower():
-            from .templates.preprocessing import SNV_TEMPLATE
             template_code = SNV_TEMPLATE + '\n' + template_code
 
         if template_code:

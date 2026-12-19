@@ -515,23 +515,6 @@ class TestOSC:
         assert osc.P_osc_.shape[1] <= min(9, 5)  # max is min(n_samples-1, n_features)
 
 
-class TestEPO:
-    """Tests for EPO (External Parameter Orthogonalization) - Placeholder."""
-
-    def test_not_implemented(self):
-        """EPO should raise NotImplementedError until Phase 2."""
-        epo = EPO(n_components=3)
-        X = np.random.randn(50, 100)
-        y = np.random.randn(50)
-        X_interferents = np.random.randn(20, 100)
-
-        with pytest.raises(NotImplementedError, match="Phase 2"):
-            epo.fit(X, y, X_interferents=X_interferents)
-
-        with pytest.raises(NotImplementedError, match="Phase 2"):
-            epo.transform(X)
-
-
 class TestGLSW:
     """Tests for GLSW (Generalized Least Squares Weighting)."""
 

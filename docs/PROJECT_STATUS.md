@@ -2,16 +2,17 @@
 
 > Historical material (completed-work narratives, old hand-offs, per-PR details, superseded sections) was moved verbatim to [PROJECT_STATUS_ARCHIVE.md](PROJECT_STATUS_ARCHIVE.md) on 2026-09-15. Grep it for history.
 
-## ▶ NEXT SESSION — START HERE (hand-off updated 2026-10-26)
+## ▶ NEXT SESSION — START HERE (hand-off updated 2026-12-17)
 
-### 0. NOW (2026-10-26): F2 part 2b MERGED (PR #100); NEXT = fix the XGBoost worker-pool crash (§4 item 2, diagnosed)
-**Next session, in order:** (1) the CV pool memory cap that fixes the hanging booster test (diagnosis and fix design
-in §4 item 2; no code written yet). (2) Optional: a Codex review with **GPT Sol 6.1** of everything merged on
-2026-10-26 (`4398076..b59b77c`); the user asked whether that was done. It was not: Codex ran only on F2 part 2b, on
-gpt-6-astra, and never saw the fixes for its own findings (`81da947`) or PR #101. Check the exact Sol model id first.
-(3) Then the rest of Wave 3 (F4/CS1/F3/F5/MW1/SP1-2). **F1 grouped CV is deprioritised** (user, 2026-10-26: "not a very
-big deal"; the GUI has no way to mark replicate specimens, and agents can already own grouped CV from Python per
-AGENT_COMPOSITION §4). Keep F1 on the list as agent-facing plumbing; don't start it ahead of the items above.
+### 0. NOW (2026-12-17): `DASP-01` COMPLETE (PR #102); NEXT = `DASP-02` (Wave A encoding, packaging & safety batch)
+> **2026-12-17 Audit & Master Ticket List:** See [2026-12-17 Codebase Audit & Tickets (DASP-01–DASP-15)](reviews/2026-12-17-codebase-audit-and-tickets.md).
+
+**Next session, in order:** `DASP-02`–`DASP-15` are queued in order per [2026-12-17 Codebase Audit & Tickets (DASP-01–DASP-15)](reviews/2026-12-17-codebase-audit-and-tickets.md) (next up: `DASP-02`, Wave A encoding/packaging/safety batch; Wave 3 F4/CS1/F3/F5/MW1/SP1-2 follow/align per audit). **F1 grouped CV remains deprioritised** (user, 2026-10-26: GUI has no replicate-specimen marker, and agents can already own grouped CV from Python per AGENT_COMPOSITION §4).
+
+**`DASP-01` completed (Windows `loky` commit cap, CI reliability & test isolation):**
+- `parallel_policy.plan_cv` caps Windows `loky` workers at `max(1, floor(0.75 * ullAvailPageFile / 1 GiB))` via `ctypes` `GlobalMemoryStatusEx` (`_available_commit_bytes`); `tests/gui/test_tab7_booster_round_selection.py` now passes (`6 passed in 31.88s`) with zero orphaned `loky` workers, and the non-GUI default suite passed (`4614 passed, 26 skipped`; when the cap binds, `model_threads` rises as `cores // workers`, which can cause a ~1–2 ULP shift on tree models while keeping real-data CV metrics unchanged).
+- `.github/workflows/ci.yml`: removed broken `[asd]` `test-optional-deps` job, switched test/long-test jobs to `requirements-lock.txt` + pip cache + `pip install -e . --no-deps` (no global `--timeout`), and added blocking `flake8 --select=F811` on `src/ tests/ --exclude=tests/gui` after deleting shadowed `EPO`/`TestEPO` stubs + 5 other `F811` hits.
+- Test isolation: migrated `tests/test_run_logging.py` and `tests/test_baseline_advanced.py` onto `reimport_modules`; replaced false-green skips in `tests/gui/test_workflows.py` with assertions (`22 passed`).
 
 **F2 part 2b** (plan `docs/plans/2026-10-17-F2-part2b-transfer-fit-regions-dn-joins.md`, "As built" block at the top):
 physical-match `fit_regions=` / `WATER_BANDS_NM` / water-excluded board row / CT Validate "Fit regions" control, and
@@ -19,10 +20,7 @@ detector joins from raw ASD white-reference DN (`metadata['detector_joins_source
 both instruments' joins. Acceptance and the misses (oh1545 still slightly above No correction; FS3 to Trek oh2045 loses
 its gain with water out): SESSION_LOG 2026-10-26.
 Built by a Sonnet agent, checked by the main session; GLM MERGE (3 lows) and Codex MERGE AFTER FIXES (3 mediums), all
-fixed with tests. **Open, unrelated to F2:** `tests/gui/test_tab7_booster_round_selection.py::test_tab7_log_transform_
-booster_saves_the_cv_model_in_original_units` hangs on main (xgboost access violation in joblib workers); a killed run
-leaves orphaned loky workers at 100% CPU, so clear them after any timeout (SESSION_LOG 2026-10-26). The unwired File Equalize
-helpers and `_load_and_predict_ct` (duplicates of Modes B and A) were deleted with their tests (user, 2026-10-26).
+fixed with tests; the unwired File Equalize helpers and `_load_and_predict_ct` were deleted with their tests (user, 2026-10-26).
 
 ### 0-old. (2026-10-17): Wave 3 — F2 part 1 (PR #97), 1b (PR #98) and part 2 (PR #99, `b7f6534`) MERGED
 Wave 1 + 2 (PRs #83-#96) are merged; their summary is in the archive (Batch 2). Wave 3 order (§0a): F2 part 1 ✔ →
@@ -118,27 +116,15 @@ selection, SP1/SP2 PLS kernel and SPA. Structural enablers ST1a/ST2/ST4 whenever
 ### 4. Queued work
 1. **T-51 next:** PR E, then F (one-class clamp; F needs its own approval). PR D is merged.
 2. **Smaller follow-ups:**
-   - **FIX NEXT (user, 2026-10-26): XGBoost crashes in big loky pools — DIAGNOSED, not fixed.** Symptom:
-     `tests/gui/test_tab7_booster_round_selection.py::test_tab7_log_transform_booster_saves_the_cv_model_in_original_units`
-     hangs (fails alone too) with "Windows fatal exception: access violation" in xgboost `DMatrix.__init__` inside
-     loky workers; loky respawns the crashing workers, and the run leaves dozens of orphans at 100% CPU.
-     **Cause (reproduced with plain sklearn + XGBoost, no dasp code):** too many worker processes for the free
-     Windows commit memory. The test's Tab 7 refit draws a validation curve (`diagnostics.compute_sklearn_validation_
-     curve`, 9 points x 3 folds = 27 fits); `parallel_policy.plan_cv` sizes the pool as `min(n_splits,
-     physical_cores())` = 24 on this 24-core box. One XGBoost worker commits ~670 MB (even with OMP/BLAS at 1 thread);
-     with 16.8 GB commit free (Roblox Studio, Edge etc. open), XGBoost with `validation_curve(n_jobs=N)` passed at
-     N <= 16 and crashed at N = 20, 23, 24. Ridge with 24 workers is fine. That's why it passed on 2026-10-17 and
-     why it got worse on a busy machine. **User-facing too** (source install): any CV of an XGBoost model with >= ~20
-     fits (Tab 7 curve, LOO) can start 24 workers. The frozen bundle uses the threading backend and should be safe.
-     **Planned fix** (`src/spectral_predict/parallel_policy.py::plan_cv`, the one place that sizes pools): for the
-     loky backend only, cap `workers` at `floor(0.75 * available_commit / 1 GiB)` (at least 1). Read available commit on
-     Windows with ctypes `GlobalMemoryStatusEx().ullAvailPageFile` (no new dependency; elsewhere leave uncapped or use
-     `psutil.virtual_memory().available` if psutil is already a dependency, which it is not in pyproject). Make the probe
-     a small patchable function, add tests in `tests/test_parallel_policy.py` (cap binds with low commit, is a no-op
-     with plenty, never for threading), then rerun the booster file and the full suite. Repro scripts were in the
-     session scratchpad (gone); rebuild from SESSION_LOG 2026-10-26. Until fixed, run suites with
-     `--ignore=tests/gui/test_tab7_booster_round_selection.py` and stop orphaned loky workers (parent gone) after
-     any timeout.
+   - **FIXED for `plan_cv` (CV pools) (`DASP-01`, 2026-12-17): XGBoost crashes in big `loky` pools.** Previously
+     `tests/gui/test_tab7_booster_round_selection.py` hung with XGBoost `DMatrix.__init__` access violations inside
+     24-worker `loky` pools when free Windows commit memory was tight, leaving orphaned workers. Fixed in
+     `src/spectral_predict/parallel_policy.py::plan_cv` by capping Windows `loky` workers at
+     `max(1, floor(0.75 * ullAvailPageFile / 1 GiB))` via `ctypes` `GlobalMemoryStatusEx` (`_available_commit_bytes`),
+     with unit tests in `tests/test_parallel_policy.py`. Verified `tests/gui/test_tab7_booster_round_selection.py`
+     passes (`6 passed in 31.88s`, zero orphans); no `--ignore` workaround needed. Note: caller-sized process pools
+     (`task_pool_plan` / `ga_preprocessing.py`, `ga_pls.py`, `ga_lightgbm.py`) do not yet apply the commit-memory cap.
+   - Optional: Codex review (GPT Sol 6.1/6.2) of the 2026-10-26 commits (`4398076..b59b77c`) — not yet done.
    - **Already failing on `main` (older; it passed in the 2026-10-26 suite runs, so recheck and drop if it holds):**
      `tests/gui/test_multiclass_gui.py::test_run_analysis_accepts_multiclass_engine_selection`
      (the worker never starts). Its `_FakeThread` accepts no `kwargs`; it probably predates #79's
@@ -151,8 +137,6 @@ selection, SP1/SP2 PLS kernel and SPA. Structural enablers ST1a/ST2/ST4 whenever
    - `apply_extra_axes` constant-clash message wording.
    - #73: surface CatBoost/model failures that search paths used to swallow silently;
      `docs/AGENT_COMPOSITION.md` §7 wrongly says `models_to_test` overrides tier.
-   - `tests/test_baseline_advanced.py` (~L90-106) clears/restores all of `sys.modules`
-     (possible order-leak; not observed failing).
    - Pre-existing from T-51 step 1: unscaled Bayesian importance proxy; unscaled NSGA-II
      display metrics; NSGA-II 'SVM' chromosomes always 1e10; `MODELS_WITH_FEATURE_IMPORTANCE`
      lacks 'SVM'; GUI refit double-scaling under autoscale.

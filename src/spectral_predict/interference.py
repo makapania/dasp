@@ -594,46 +594,6 @@ class OSC(BaseEstimator, TransformerMixin):
         return X_centered
 
 
-# Placeholder classes for EPO, GLSW, DOSC (to be implemented in Phase 2)
-class EPO(BaseEstimator, TransformerMixin):
-    """
-    External Parameter Orthogonalization (EPO).
-
-    Removes specific interference (moisture, temperature, particle size) using
-    a reference library of interferent spectra.
-
-    TO BE IMPLEMENTED IN PHASE 2 (Day 6-8)
-
-    Parameters
-    ----------
-    n_components : int, optional
-        Number of PLS components for interferent model. If None, auto-select via CV.
-
-    Examples
-    --------
-    >>> # Load interferent library (e.g., moisture spectra at 5%, 10%, 15%, 20%)
-    >>> X_moisture = np.loadtxt('moisture_library.csv', delimiter=',')
-    >>> epo = EPO(n_components=3)
-    >>> epo.fit(X_train, y_train, X_interferents=X_moisture)
-    >>> X_corrected = epo.transform(X_train)
-
-    References
-    ----------
-    Roger et al. (2003). "EPO-PLS external parameter orthogonalisation of PLS
-    application to temperature-independent measurement of sugar content of intact fruits."
-    Chemometrics and Intelligent Laboratory Systems, 66(2), 191-204.
-    """
-
-    def __init__(self, n_components=None):
-        self.n_components = n_components
-
-    def fit(self, X, y, X_interferents=None):
-        raise NotImplementedError("EPO will be implemented in Phase 2 (Day 6-8)")
-
-    def transform(self, X):
-        raise NotImplementedError("EPO will be implemented in Phase 2 (Day 6-8)")
-
-
 class GLSW(BaseEstimator, TransformerMixin):
     """
     Generalized Least Squares Weighting (GLSW).
