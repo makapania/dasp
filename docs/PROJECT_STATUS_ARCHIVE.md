@@ -1813,3 +1813,55 @@ Wave 2 stops the app misleading:
    untested), the `_px`/`_px_geometry` scale helpers, and six named fonts (`self.fonts`) wired into every ttk style.
    The literal font-tuple sweep (101 tuples) and the per-tab pixel padding are queued in
    `docs/plans/2026-10-02-font-tuple-sweep.md`; do them after the concurrent GUI branches merge.
+
+---
+
+**Batch 4 — 2026-12-18.** Blocks below were moved verbatim from `PROJECT_STATUS.md` at commit `929dea8` (`main`), in their original order. PR #102 (`DASP-01`) replaced them in the living doc with the fixed state.
+
+## [Moved block] From “NEXT SESSION” §0 — hand-off of 2026-10-26 (next = fix the XGBoost worker-pool crash)
+
+### 0. NOW (2026-10-26): F2 part 2b MERGED (PR #100); NEXT = fix the XGBoost worker-pool crash (§4 item 2, diagnosed)
+**Next session, in order:** (1) the CV pool memory cap that fixes the hanging booster test (diagnosis and fix design
+in §4 item 2; no code written yet). (2) Optional: a Codex review with **GPT Sol 6.1** of everything merged on
+2026-10-26 (`4398076..b59b77c`); the user asked whether that was done. It was not: Codex ran only on F2 part 2b, on
+gpt-6-astra, and never saw the fixes for its own findings (`81da947`) or PR #101. Check the exact Sol model id first.
+(3) Then the rest of Wave 3 (F4/CS1/F3/F5/MW1/SP1-2). **F1 grouped CV is deprioritised** (user, 2026-10-26: "not a very
+big deal"; the GUI has no way to mark replicate specimens, and agents can already own grouped CV from Python per
+AGENT_COMPOSITION §4). Keep F1 on the list as agent-facing plumbing; don't start it ahead of the items above.
+
+## [Moved block] From “NEXT SESSION” §0, F2 part 2b paragraph — the open booster-test hang
+
+Built by a Sonnet agent, checked by the main session; GLM MERGE (3 lows) and Codex MERGE AFTER FIXES (3 mediums), all
+fixed with tests. **Open, unrelated to F2:** `tests/gui/test_tab7_booster_round_selection.py::test_tab7_log_transform_
+booster_saves_the_cv_model_in_original_units` hangs on main (xgboost access violation in joblib workers); a killed run
+leaves orphaned loky workers at 100% CPU, so clear them after any timeout (SESSION_LOG 2026-10-26). The unwired File Equalize
+helpers and `_load_and_predict_ct` (duplicates of Modes B and A) were deleted with their tests (user, 2026-10-26).
+
+## [Moved block] From §4 “Queued work” item 2 — XGBoost crashes in big loky pools: diagnosis and planned fix
+
+   - **FIX NEXT (user, 2026-10-26): XGBoost crashes in big loky pools — DIAGNOSED, not fixed.** Symptom:
+     `tests/gui/test_tab7_booster_round_selection.py::test_tab7_log_transform_booster_saves_the_cv_model_in_original_units`
+     hangs (fails alone too) with "Windows fatal exception: access violation" in xgboost `DMatrix.__init__` inside
+     loky workers; loky respawns the crashing workers, and the run leaves dozens of orphans at 100% CPU.
+     **Cause (reproduced with plain sklearn + XGBoost, no dasp code):** too many worker processes for the free
+     Windows commit memory. The test's Tab 7 refit draws a validation curve (`diagnostics.compute_sklearn_validation_
+     curve`, 9 points x 3 folds = 27 fits); `parallel_policy.plan_cv` sizes the pool as `min(n_splits,
+     physical_cores())` = 24 on this 24-core box. One XGBoost worker commits ~670 MB (even with OMP/BLAS at 1 thread);
+     with 16.8 GB commit free (Roblox Studio, Edge etc. open), XGBoost with `validation_curve(n_jobs=N)` passed at
+     N <= 16 and crashed at N = 20, 23, 24. Ridge with 24 workers is fine. That's why it passed on 2026-10-17 and
+     why it got worse on a busy machine. **User-facing too** (source install): any CV of an XGBoost model with >= ~20
+     fits (Tab 7 curve, LOO) can start 24 workers. The frozen bundle uses the threading backend and should be safe.
+     **Planned fix** (`src/spectral_predict/parallel_policy.py::plan_cv`, the one place that sizes pools): for the
+     loky backend only, cap `workers` at `floor(0.75 * available_commit / 1 GiB)` (at least 1). Read available commit on
+     Windows with ctypes `GlobalMemoryStatusEx().ullAvailPageFile` (no new dependency; elsewhere leave uncapped or use
+     `psutil.virtual_memory().available` if psutil is already a dependency, which it is not in pyproject). Make the probe
+     a small patchable function, add tests in `tests/test_parallel_policy.py` (cap binds with low commit, is a no-op
+     with plenty, never for threading), then rerun the booster file and the full suite. Repro scripts were in the
+     session scratchpad (gone); rebuild from SESSION_LOG 2026-10-26. Until fixed, run suites with
+     `--ignore=tests/gui/test_tab7_booster_round_selection.py` and stop orphaned loky workers (parent gone) after
+     any timeout.
+
+## [Moved block] From §4 “Queued work” item 2 — `test_baseline_advanced.py` `sys.modules` note (fixed in PR #102)
+
+   - `tests/test_baseline_advanced.py` (~L90-106) clears/restores all of `sys.modules`
+     (possible order-leak; not observed failing).
